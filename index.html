@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Platina Gestor v4.0 (FINAL)</title>
+    <!-- CSS Combinado -->
+    <style>
+        /* ESTILOS GERAIS */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Arial', sans-serif; background: linear-gradient(135deg, #000080 0%, #004080 100%); color: white; min-height: 100vh; overflow-x: hidden; }
+        
+        /* TELA DE BLOQUEIO */
+        #lockScreen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #000030; z-index: 9999;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+        }
+        .lock-container { text-align: center; background: rgba(255,255,255,0.1); padding: 40px; border-radius: 20px; border: 2px solid rgba(255,255,255,0.2); }
+        .lock-title { font-size: 2em; margin-bottom: 20px; text-shadow: 0 0 10px rgba(0,0,0,0.5); }
+        .lock-input { padding: 15px; font-size: 1.5em; text-align: center; border-radius: 10px; border: none; width: 200px; margin-bottom: 20px; color: #000; font-weight: bold; }
+        .lock-btn { padding: 15px 30px; font-size: 1.2em; background: #28a745; color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: bold; }
+        
+        /* LAYOUT PRINCIPAL (Escondido inicialmente) */
+        #appContainer { display: none; height: 100vh; flex-direction: column; }
+        
+        /* HEADER */
+        .header { background: rgba(0, 0, 0, 0.5); padding: 15px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 10px rgba(0,0,0,0.5); }
+        .header h1 { font-size: 1.5em; margin: 0; }
+        .btn-nav { background: #007bff; color: white; padding: 8px 15px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        
+        /* CONTEÚDO DAS PÁGINAS */
+        .page { display: none; padding: 20px; flex: 1; overflow-y: auto; max-width: 1400px; margin: 0 auto; width: 100%; }
+        .page.active { display: block; }
+        
+        /* MENU GRID */
+        .menu-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 20px; padding: 20px; }
+        .menu-item { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); padding: 30px; text-align: center; border-radius: 15px; cursor: pointer; transition: 0.3s; }
+        .menu-item:hover { background: rgba(255,255,255,0.2); transform: scale(1.05); }
+        .menu-icon { font-size: 3em; display: block; margin-bottom: 10px; }
+        .menu-label { font-size: 1.2em; font-weight: bold; }
+
+        /* FORMULÁRIOS (Lançar e Manutenção) */
+        .flex-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 15px; }
+        .field-group { display: flex; flex-direction: column; flex: 1; min-width: 100px; }
+        .w-small { flex: 0 0 80px; }
+        .w-medium { flex: 0 0 120px; }
+        .w-large { flex: 2; }
+        .w-full { width: 100%; }
+        
+        .label { font-weight: bold; font-size: 14px; margin-bottom: 5px; color: #ddd; }
+        
+        input { 
+            width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 5px; 
+            background: #000040; color: white; font-size: 18px; height: 45px; 
+        }
+        input:focus { 
+            outline: none; border: 3px solid #ff0000; background: #cc0000; color: white; 
+            transform: scale(1.1); z-index: 100; box-shadow: 0 0 15px rgba(255,0,0,0.8); font-weight: bold; 
+        }
+        
+        button { padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; font-size: 16px; }
+        .btn-green { background: #28a745; color: white; }
+        .btn-red { background: #dc3545; color: white; }
+        .btn-blue { background: #007bff; color: white; }
+        .btn-secondary { background: #6c757d; color: white; }
+        
+        /* STATUS BAR */
+        .status-bar { 
+            background: rgba(0,0,0,0.5); padding: 10px; text-align: center; font-size: 0.9em; 
+            border-top: 1px solid rgba(255,255,255,0.1); position: fixed; bottom: 0; width: 100%;
+        }
+
+        /* RESULTADOS CONSULTA */
+        .result-card { 
+            background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.2); 
+            padding: 15px; margin-bottom: 10px; border-radius: 8px; cursor: pointer;
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px;
+        }
+        .result-card:hover { background: rgba(0,0,0,0.6); border-color: #00ff00; }
+        .card-label { font-size: 0.8em; color: #aaa; }
+        .card-value { font-weight: bold; font-size: 1.1em; }
+
+        /* POPUP */
+        #popup { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #000040; border: 2px solid #00ff00; padding: 30px; z-index: 2000; border-radius: 15px; display: none; text-align: center; box-shadow: 0 0 50px rgba(0,0,0,0.8); }
+    </style>
+</head>
+<body>
+
+    <!-- TELA DE BLOQUEIO (SENHA) -->
+    <div id="lockScreen">
+        <div class="lock-container">
+            <div class="lock-title">🔒 PLATINA GESTOR</div>
+            <p style="margin-bottom:20px;">Acesso Restrito</p>
+            <input type="password" id="lockPassword" class="lock-input" placeholder="Senha" onkeypress="if(event.key==='Enter') unlockApp()">
+            <br>
+            <button class="lock-btn" onclick="unlockApp()">ENTRAR</button>
+            <p id="lockError" style="color: #ff4444; margin-top: 10px; display: none;">Senha Incorreta!</p>
+        </div>
+    </div>
+
+    <!-- APP PRINCIPAL -->
+    <div id="appContainer">
+        
+        <!-- CABEÇALHO COM NAVEGAÇÃO -->
+        <div class="header">
+            <h1 id="pageTitle">MENU</h1>
+            <div>
+                <button class="btn-nav" onclick="showPage('menu')">🏠 MENU</button>
+                <button class="btn-red" onclick="lockApp()">🔒 SAIR</button>
+            </div>
+        </div>
+
+        <!-- PÁGINA: MENU -->
+        <div id="menu" class="page active">
+            <div style="text-align:center; margin-bottom:30px;">
+                <h2>Bem-vindo ao Sistema</h2>
+                <p id="menuStatus" style="color:#aaa;">Carregando...</p>
+            </div>
+            
+            <div class="menu-grid">
+                <div class="menu-item" onclick="showPage('lancar')">
+                    <span class="menu-icon">📊</span>
+                    <span class="menu-label">LANÇAR FICHAS</span>
+                </div>
+                <div class="menu-item" onclick="showPage('consultas')">
+                    <span class="menu-icon">🔍</span>
+                    <span class="menu-label">CONSULTAS</span>
+                </div>
+                <div class="menu-item" onclick="showPage('manutencao')">
+                    <span class="menu-icon">✏️</span>
+                    <span class="menu-label">MANUTENÇÃO</span>
+                </div>
+                <div class="menu-item" onclick="sincronizarAgora()">
+                    <span class="menu-icon">☁️</span>
+                    <span class="menu-label">SINCRONIZAR</span>
+                </div>
+                <div class="menu-item" onclick="exportarCSV()">
+                    <span class="menu-icon">📥</span>
+                    <span class="menu-label">BACKUP (CSV)</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- PÁGINA: LANÇAR (Versão Completa Responsiva) -->
+        <div id="lancar" class="page">
+            <div class="flex-row">
+                <div class="field-group w-small">
+                    <div class="label">CÓDIGO</div>
+                    <input type="text" id="ln_codigo" onkeypress="if(event.key==='Enter') buscarLancar()" style="background:#000000; border:1px solid yellow;">
+                </div>
+                <div class="field-group w-large">
+                    <div class="label">NOME</div>
+                    <input type="text" id="ln_nome" disabled>
+                </div>
+                <div class="field-group w-medium">
+                    <div class="label">ROTA</div>
+                    <input type="text" id="ln_rota" disabled>
+                </div>
+                <div class="field-group w-medium">
+                    <div class="label">MULTIPLICA</div>
+                    <input type="text" id="ln_multiplica_display" disabled>
+                </div>
+                <div class="field-group w-large">
+                    <div class="label">ENDEREÇO</div>
+                    <input type="text" id="ln_endereco" disabled>
+                </div>
+            </div>
+
+            <div class="flex-row">
+                <div class="field-group w-large">
+                    <div class="label">BAIRRO</div>
+                    <input type="text" id="ln_bairro" disabled>
+                </div>
+                <div class="field-group w-large">
+                    <div class="label">CIDADE</div>
+                    <input type="text" id="ln_cidade" disabled>
+                </div>
+                
+                <div class="field-group w-medium">
+                    <div class="label" style="color:#00ff00;">RELÓGIO</div>
+                    <input type="number" id="ln_relogio" step="1" onkeypress="if(event.key==='Enter') focar('ln_multiplica')" onfocus="this.select()" style="border:1px solid #00ff00;">
+                </div>
+                <div class="field-group w-small">
+                    <div class="label">MULT.</div>
+                    <input type="number" id="ln_multiplica" step="0.01" onkeypress="if(event.key==='Enter') focar('ln_desconto')" onfocus="this.select()">
+                </div>
+                <div class="field-group w-small">
+                    <div class="label">DESC.</div>
+                    <input type="number" id="ln_desconto" value="0" onkeypress="if(event.key==='Enter') calcularLancar()" onfocus="this.select()">
+                </div>
+                <div class="field-group w-medium">
+                    <div class="label">RECEB.</div>
+                    <input type="number" id="ln_recebimento" step="0.01" onkeypress="if(event.key==='Enter') focar('ln_semana1')" onfocus="this.select()">
+                </div>
+            </div>
+
+            <div class="flex-row">
+                <div class="field-group w-medium">
+                    <div class="label">SEMANA 1</div>
+                    <input type="number" id="ln_semana1" onkeypress="if(event.key==='Enter') focar('ln_semana2')" onfocus="this.select()">
+                </div>
+                <div class="field-group w-medium">
+                    <div class="label">SEMANA 2</div>
+                    <input type="number" id="ln_semana2" onkeypress="if(event.key==='Enter') focar('ln_semana3')" onfocus="this.select()">
+                </div>
+                <div class="field-group w-medium">
+                    <div class="label">SEMANA 3</div>
+                    <input type="number" id="ln_semana3" onkeypress="if(event.key==='Enter') focar('ln_semana4')" onfocus="this.select()">
+                </div>
+                <div class="field-group w-medium">
+                    <div class="label">SEMANA 4</div>
+                    <input type="number" id="ln_semana4" onkeypress="if(event.key==='Enter') focar('ln_data1')" onfocus="this.select()">
+                </div>
+                
+                <div class="field-group w-small">
+                    <div class="label">DATA 1</div>
+                    <input type="text" id="ln_data1" onkeypress="if(event.key==='Enter') focar('ln_sd')" onfocus="this.select()">
+                </div>
+                <div class="field-group w-small">
+                    <div class="label">SD</div>
+                    <input type="text" id="ln_sd" onkeypress="if(event.key==='Enter') focar('ln_mes')" onfocus="this.select()">
+                </div>
+                <div class="field-group w-small">
+                    <div class="label">MÊS</div>
+                    <input type="text" id="ln_mes" onkeypress="if(event.key==='Enter') focar('ln_obs')" onfocus="this.select()">
+                </div>
+            </div>
+
+            <div class="flex-row">
+                <div class="field-group w-small">
+                    <div class="label">DATA 2</div>
+                    <input type="text" id="ln_data2" onkeypress="if(event.key==='Enter') focar('ln_data3')" onfocus="this.select()">
+                </div>
+                <div class="field-group w-small">
+                    <div class="label">DATA 3</div>
+                    <input type="text" id="ln_data3" onkeypress="if(event.key==='Enter') focar('ln_data4')" onfocus="this.select()">
+                </div>
+                <div class="field-group w-small">
+                    <div class="label">DATA 4</div>
+                    <input type="text" id="ln_data4" onkeypress="if(event.key==='Enter') focar('ln_obs')" onfocus="this.select()">
+                </div>
+                <div class="field-group w-full">
+                    <div class="label">OBSERVAÇÕES</div>
+                    <input type="text" id="ln_obs" onkeypress="if(event.key==='Enter') salvarLancar()" onfocus="this.select()">
+                </div>
+            </div>
+
+            <div class="flex-row" style="justify-content:center; margin-top:20px;">
+                <button class="btn-green" onclick="salvarLancar()">💾 SALVAR LANÇAMENTO</button>
+                <button class="btn-red" onclick="limparLancar()">🗑️ LIMPAR</button>
+            </div>
+        </div>
+
+        <!-- PÁGINA: CONSULTAS (Versão Avançada Completa) -->
+        <div id="consultas" class="page">
+            <div class="filter-section" style="background:rgba(0,0,0,0.3); padding:15px; border-radius:10px; margin-bottom:20px;">
+                <div class="flex-row">
+                    <div class="field-group w-small">
+                        <div class="label">CÓDIGO</div>
+                        <input type="text" id="cs_codigo" onkeyup="filtrarConsultas()" placeholder="123">
+                    </div>
+                    <div class="field-group w-large">
+                        <div class="label">NOME (Parcial)</div>
+                        <input type="text" id="cs_nome" onkeyup="filtrarConsultas()" placeholder="Silva">
+                    </div>
+                    <div class="field-group w-medium">
+                        <div class="label">TELEFONE (Obs/CPF)</div>
+                        <input type="text" id="cs_telefone" onkeyup="filtrarConsultas()" placeholder="9999">
+                    </div>
+                </div>
+                
+                <div class="flex-row">
+                    <div class="field-group w-large">
+                        <div class="label">ENDEREÇO</div>
+                        <input type="text" id="cs_endereco" onkeyup="filtrarConsultas()" placeholder="Rua A">
+                    </div>
+                    <div class="field-group w-medium">
+                        <div class="label">BAIRRO</div>
+                        <input type="text" id="cs_bairro" onkeyup="filtrarConsultas()" placeholder="Centro">
+                    </div>
+                    <div class="field-group w-medium">
+                        <div class="label">CIDADE</div>
+                        <input type="text" id="cs_cidade" onkeyup="filtrarConsultas()" placeholder="BH">
+                    </div>
+                </div>
+                
+                <div style="text-align:right; margin-top:10px;">
+                    <span id="cs_contador" style="font-size:1.2em; font-weight:bold; color:#00ff00;">0 registros</span>
+                </div>
+            </div>
+
+            <div id="listaConsultas" class="results-container" style="max-height:500px; overflow-y:auto;">
+                <!-- Resultados aqui -->
+            </div>
+        </div>
+
+        <!-- PÁGINA: MANUTENÇÃO (Versão Completa de Edição) -->
+        <div id="manutencao" class="page">
+            
+            <!-- Área de Busca de Manutenção -->
+            <div id="mn_busca_area" style="background:rgba(0,0,0,0.3); padding:15px; border-radius:10px; margin-bottom:20px;">
+                <div class="flex-row">
+                    <div class="field-group w-small">
+                        <div class="label">CÓDIGO</div>
+                        <input type="text" id="mn_busca_codigo" onkeypress="if(event.key==='Enter') buscarManutencao()">
+                    </div>
+                    <div class="field-group w-large">
+                        <div class="label">NOME</div>
+                        <input type="text" id="mn_busca_nome" onkeypress="if(event.key==='Enter') buscarManutencao()">
+                    </div>
+                    <div class="field-group" style="flex:0;">
+                        <div class="label">&nbsp;</div>
+                        <button class="btn-blue" onclick="buscarManutencao()">🔍 BUSCAR</button>
+                    </div>
+                </div>
+                <div id="mn_lista_resultados" style="margin-top:10px; max-height:200px; overflow-y:auto;"></div>
+            </div>
+
+            <!-- Formulário de Edição (Oculto inicialmente) -->
+            <div id="mn_form_edicao" style="display:none; background:rgba(0,0,0,0.5); padding:15px; border:2px solid white; border-radius:10px;">
+                <h3 style="text-align:center; margin-bottom:15px;">EDITAR REGISTRO</h3>
+                
+                <!-- Linha 1 -->
+                <div class="flex-row">
+                    <div class="field-group w-small">
+                        <div class="label">CÓDIGO</div>
+                        <input type="text" id="mn_codigo" readonly style="background:#333; color:#aaa;">
+                    </div>
+                    <div class="field-group w-large">
+                        <div class="label">NOME</div>
+                        <input type="text" id="mn_nome" onkeypress="if(event.key==='Enter') focar('mn_rota')">
+                    </div>
+                    <div class="field-group w-small">
+                        <div class="label">ROTA</div>
+                        <input type="text" id="mn_rota" onkeypress="if(event.key==='Enter') focar('mn_multiplica')">
+                    </div>
+                    <div class="field-group w-small">
+                        <div class="label">MULT.</div>
+                        <input type="number" id="mn_multiplica" step="0.01" onkeypress="if(event.key==='Enter') focar('mn_endereco')">
+                    </div>
+                </div>
+
+                <!-- Linha 2 -->
+                <div class="flex-row">
+                    <div class="field-group w-large">
+                        <div class="label">ENDEREÇO</div>
+                        <input type="text" id="mn_endereco" onkeypress="if(event.key==='Enter') focar('mn_bairro')">
+                    </div>
+                    <div class="field-group w-medium">
+                        <div class="label">BAIRRO</div>
+                        <input type="text" id="mn_bairro" onkeypress="if(event.key==='Enter') focar('mn_cidade')">
+                    </div>
+                    <div class="field-group w-medium">
+                        <div class="label">CIDADE</div>
+                        <input type="text" id="mn_cidade" onkeypress="if(event.key==='Enter') focar('mn_relogio')">
+                    </div>
+                </div>
+
+                <!-- Linha 3 -->
+                <div class="flex-row">
+                    <div class="field-group w-medium">
+                        <div class="label" style="color:#00ff00;">RELÓGIO</div>
+                        <input type="number" id="mn_relogio" step="1" style="border:1px solid #00ff00;" onkeypress="if(event.key==='Enter') focar('mn_semana1')">
+                    </div>
+                    <div class="field-group w-small">
+                        <div class="label">SEM 1</div>
+                        <input type="number" id="mn_semana1" step="0.01" onkeypress="if(event.key==='Enter') focar('mn_semana2')">
+                    </div>
+                    <div class="field-group w-small">
+                        <div class="label">SEM 2</div>
+                        <input type="number" id="mn_semana2" step="0.01" onkeypress="if(event.key==='Enter') focar('mn_semana3')">
+                    </div>
+                    <div class="field-group w-small">
+                        <div class="label">SEM 3</div>
+                        <input type="number" id="mn_semana3" step="0.01" onkeypress="if(event.key==='Enter') focar('mn_semana4')">
+                    </div>
+                    <div class="field-group w-small">
+                        <div class="label">SEM 4</div>
+                        <input type="number" id="mn_semana4" step="0.01" onkeypress="if(event.key==='Enter') focar('mn_data1')">
+                    </div>
+                </div>
+
+                <!-- Linha 4 -->
+                <div class="flex-row">
+                    <div class="field-group w-small">
+                        <div class="label">DATA 1</div>
+                        <input type="text" id="mn_data1" onkeypress="if(event.key==='Enter') focar('mn_data2')">
+                    </div>
+                    <div class="field-group w-small">
+                        <div class="label">DATA 2</div>
+                        <input type="text" id="mn_data2" onkeypress="if(event.key==='Enter') focar('mn_data3')">
+                    </div>
+                    <div class="field-group w-small">
+                        <div class="label">DATA 3</div>
+                        <input type="text" id="mn_data3" onkeypress="if(event.key==='Enter') focar('mn_data4')">
+                    </div>
+                    <div class="field-group w-small">
+                        <div class="label">DATA 4</div>
+                        <input type="text" id="mn_data4" onkeypress="if(event.key==='Enter') focar('mn_sd')">
+                    </div>
+                    <div class="field-group w-small">
+                        <div class="label">SD</div>
+                        <input type="text" id="mn_sd" onkeypress="if(event.key==='Enter') focar('mn_mes')">
+                    </div>
+                    <div class="field-group w-small">
+                        <div class="label">MÊS</div>
+                        <input type="text" id="mn_mes" onkeypress="if(event.key==='Enter') focar('mn_obs')">
+                    </div>
+                </div>
+
+                <!-- Linha 5 -->
+                <div class="flex-row">
+                    <div class="field-group w-full">
+                        <div class="label">OBSERVAÇÕES</div>
+                        <input type="text" id="mn_obs" onkeypress="if(event.key==='Enter') salvarManutencao()">
+                    </div>
+                </div>
+
+                <div class="flex-row" style="justify-content:center; margin-top:20px; gap:15px;">
+                    <button class="btn-green" onclick="salvarManutencao()">💾 SALVAR</button>
+                    <button class="btn-red" onclick="excluirManutencao()">🗑️ EXCLUIR</button>
+                    <button class="btn-secondary" onclick="cancelarManutencao()">❌ CANCELAR</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- STATUS BAR -->
+        <div class="status-bar" id="globalStatus">
+            Sistema Online - Dados Atualizados
+        </div>
+
+    </div>
+
+    <!-- POPUP -->
+    <div id="popup">
+        <h2 id="popupTitle">Resultado</h2>
+        <div id="popupContent" style="margin:20px 0; font-size:1.2em;"></div>
+        <button class="btn-green" onclick="fecharPopup()">OK</button>
+    </div>
+
+    <!-- JAVASCRIPT LÓGICA UNIFICADA -->
+    <script>
+        const SENHA_MESTRA = "zidane"; // SENHA DE BLOQUEIO
+        const API_URL = "https://script.google.com/macros/s/AKfycbzzFE0p2NAE4f_XyJxpWJ_MMK2lAfuon0uKOQ2EfwkDwkOd20g_LzybJoHVQbyZv_Mg/exec";
+        
+        let DADOS = [];
+        let CLIENTE_ATUAL = null;
+
+        // --- SISTEMA DE BLOQUEIO ---
+        function unlockApp() {
+            const pass = document.getElementById('lockPassword').value;
+            if(pass === SENHA_MESTRA) {
+                document.getElementById('lockScreen').style.display = 'none';
+                document.getElementById('appContainer').style.display = 'flex';
+                carregarDadosLocais();
+                sincronizarAgora(); // Tenta baixar dados ao abrir
+            } else {
+                document.getElementById('lockError').style.display = 'block';
+            }
+        }
+
+        function lockApp() {
+            document.getElementById('appContainer').style.display = 'none';
+            document.getElementById('lockScreen').style.display = 'flex';
+            document.getElementById('lockPassword').value = '';
+            document.getElementById('lockError').style.display = 'none';
+        }
+
+        // --- NAVEGAÇÃO ---
+        function showPage(pageId) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById(pageId).classList.add('active');
+            
+            const titulos = {
+                'menu': 'MENU PRINCIPAL',
+                'lancar': 'LANÇAR FICHAS',
+                'consultas': 'CONSULTAS',
+                'manutencao': 'MANUTENÇÃO'
+            };
+            document.getElementById('pageTitle').innerText = titulos[pageId];
+        }
+
+        // --- DADOS E SINCRONIZAÇÃO ---
+        function carregarDadosLocais() {
+            try {
+                const local = localStorage.getItem('platinaDados');
+                if(local) {
+                    DADOS = JSON.parse(local);
+                    document.getElementById('menuStatus').innerText = `${DADOS.length} registros carregados.`;
+                } else {
+                    document.getElementById('menuStatus').innerText = "Sem dados locais. Sincronize.";
+                }
+            } catch(e) { console.error(e); }
+        }
+
+        async function sincronizarAgora() {
+            const status = document.getElementById('globalStatus');
+            status.innerText = "☁️ Baixando dados da nuvem...";
+            status.style.background = "#004085";
+
+            try {
+                const response = await fetch(`${API_URL}?t=${Date.now()}`);
+                const data = await response.json();
+                
+                if(Array.isArray(data)) {
+                    // Normalizar dados
+                    DADOS = data.map(item => ({
+                        codigo: String(item["Código"] || item["CODIGO"] || "").trim(),
+                        nome: String(item["NOME"] || ""),
+                        rota: String(item["ROTA"] || ""),
+                        endereco: String(item["ENDERECO"] || ""),
+                        bairro: String(item["BAIRRO"] || ""),
+                        cidade: String(item["CIDADE"] || ""),
+                        relogio: Number(item["RELOGIO"]) || 0,
+                        multiplicador: parseFloat(String(item["MULTIPLICA"] || "0").replace(',','.')) || 0,
+                        recebimento: parseFloat(String(item["Soma"] || "0").replace(',','.')) || 0,
+                        semana1: parseFloat(String(item["SEMANA1"] || "0").replace(',','.')) || 0,
+                        semana2: parseFloat(String(item["SEMANA2"] || "0").replace(',','.')) || 0,
+                        semana3: parseFloat(String(item["SEMANA3"] || "0").replace(',','.')) || 0,
+                        semana4: parseFloat(String(item["SEMANA4"] || "0").replace(',','.')) || 0,
+                        data1: String(item["Data1"] || ""),
+                        data2: String(item["Data2"] || ""),
+                        data3: String(item["Data3"] || ""),
+                        data4: String(item["Data4"] || ""),
+                        sd: String(item["SD"] || ""),
+                        mes: String(item["MES"] || ""),
+                        observacoes: String(item["OBS"] || ""),
+                        cpfCgc: String(item["CPF / CGC"] || ""),
+                        cep: String(item["CEP"] || "")
+                    })).filter(d => d.codigo);
+
+                    localStorage.setItem('platinaDados', JSON.stringify(DADOS));
+                    status.innerText = `✅ Sincronizado! ${DADOS.length} registros.`;
+                    status.style.background = "#28a745";
+                    document.getElementById('menuStatus').innerText = `${DADOS.length} registros atualizados.`;
+                    
+                    // Processar fila de envio pendente
+                    enviarFilaPendente();
+                }
+            } catch(e) {
+                status.innerText = "⚠️ Erro na conexão. Usando dados offline.";
+                status.style.background = "#d39e00";
+            }
+        }
+
+        // --- EXPORTAR CSV (BACKUP) ---
+        function exportarCSV() {
+            if (DADOS.length === 0) { alert("Sem dados para exportar"); return; }
+            
+            let csv = "Código,Nome,Relógio,Multiplica,Endereço,Bairro,Cidade,Obs\n";
+            DADOS.forEach(item => {
+                csv += `${item.codigo},"${item.nome}",${item.relogio},${item.multiplicador},"${item.endereco}","${item.bairro}","${item.cidade}","${item.observacoes}"\n`;
+            });
+            
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.setAttribute('hidden', '');
+            a.setAttribute('href', url);
+            a.setAttribute('download', 'backup_platina.csv');
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            alert("Backup CSV baixado!");
+        }
+
+        // --- LANÇAR ---
+        function buscarLancar() {
+            const cod = document.getElementById('ln_codigo').value.trim();
+            if (!cod) return;
+            
+            const cli = DADOS.find(d => String(d.codigo).trim() === cod);
+            if(cli) {
+                CLIENTE_ATUAL = cli;
+                document.getElementById('ln_nome').value = cli.nome;
+                document.getElementById('ln_rota').value = cli.rota;
+                document.getElementById('ln_multiplica_display').value = cli.multiplicador || 0;
+                document.getElementById('ln_endereco').value = cli.endereco;
+                document.getElementById('ln_bairro').value = cli.bairro;
+                document.getElementById('ln_cidade').value = cli.cidade;
+                
+                document.getElementById('ln_relogio').value = cli.relogio;
+                document.getElementById('ln_multiplica').value = cli.multiplicador;
+                document.getElementById('ln_desconto').value = 0;
+                document.getElementById('ln_recebimento').value = cli.recebimento || 0;
+                
+                document.getElementById('ln_semana1').value = cli.semana1 || 0;
+                document.getElementById('ln_semana2').value = cli.semana2 || 0;
+                document.getElementById('ln_semana3').value = cli.semana3 || 0;
+                document.getElementById('ln_semana4').value = cli.semana4 || 0;
+                
+                document.getElementById('ln_data1').value = cli.data1 || '';
+                document.getElementById('ln_data2').value = cli.data2 || '';
+                document.getElementById('ln_data3').value = cli.data3 || '';
+                document.getElementById('ln_data4').value = cli.data4 || '';
+                
+                document.getElementById('ln_sd').value = cli.sd || '';
+                document.getElementById('ln_mes').value = cli.mes || '';
+                document.getElementById('ln_obs').value = cli.observacoes || '';
+
+                setTimeout(() => {
+                    const el = document.getElementById('ln_relogio');
+                    el.focus(); el.select();
+                }, 100);
+            } else { alert("Cliente não encontrado"); }
+        }
+
+        function calcularLancar() {
+            if(!CLIENTE_ATUAL) return;
+            
+            const novoRel = Number(document.getElementById('ln_relogio').value);
+            const desc = Number(document.getElementById('ln_desconto').value);
+            const mult = Number(document.getElementById('ln_multiplica').value);
+            const diff = novoRel - (CLIENTE_ATUAL.relogio || 0);
+            const fichasDesc = Math.max(0, diff - desc);
+            const final = fichasDesc * mult;
+            
+            // Salvar temporariamente para confirmar depois
+            window.tempCalculo = {
+                valorFinal: final,
+                dataHoje: new Date().toLocaleDateString('pt-BR', {day:'2-digit', month:'2-digit'})
+            };
+
+            mostrarPopup(`
+                <div style="text-align:left;">
+                    Fichas Jogadas: <b>${diff}</b><br>
+                    (-) Desconto: <b>${desc}</b><br>
+                    (=) Fichas Cobradas: <b>${fichasDesc}</b><br>
+                    (x) Multiplicador: <b>${mult}</b><br>
+                    <hr>
+                    <span style="font-size:1.5em; color:yellow;">TOTAL: R$ ${final.toFixed(2)}</span>
+                </div>
+            `, confirmarCalculoLancar);
+        }
+        
+        function confirmarCalculoLancar() {
+            if(!window.tempCalculo) return;
+            
+            document.getElementById('ln_semana1').value = window.tempCalculo.valorFinal.toFixed(2);
+            document.getElementById('ln_semana2').value = (CLIENTE_ATUAL.semana1 || 0).toFixed(2);
+            document.getElementById('ln_semana3').value = (CLIENTE_ATUAL.semana2 || 0).toFixed(2);
+            document.getElementById('ln_semana4').value = (CLIENTE_ATUAL.semana3 || 0).toFixed(2);
+            
+            document.getElementById('ln_data1').value = window.tempCalculo.dataHoje;
+            document.getElementById('ln_data2').value = CLIENTE_ATUAL.data1 || '';
+            document.getElementById('ln_data3').value = CLIENTE_ATUAL.data2 || '';
+            document.getElementById('ln_data4').value = CLIENTE_ATUAL.data3 || '';
+            
+            fecharPopup();
+            focar('ln_data1');
+        }
+
+        function salvarLancar() {
+            if(!CLIENTE_ATUAL) return;
+            
+            // Atualiza objeto local com TODOS os campos
+            CLIENTE_ATUAL.relogio = Number(document.getElementById('ln_relogio').value);
+            CLIENTE_ATUAL.multiplicador = Number(document.getElementById('ln_multiplica').value);
+            CLIENTE_ATUAL.recebimento = Number(document.getElementById('ln_recebimento').value);
+            
+            CLIENTE_ATUAL.semana1 = Number(document.getElementById('ln_semana1').value);
+            CLIENTE_ATUAL.semana2 = Number(document.getElementById('ln_semana2').value);
+            CLIENTE_ATUAL.semana3 = Number(document.getElementById('ln_semana3').value);
+            CLIENTE_ATUAL.semana4 = Number(document.getElementById('ln_semana4').value);
+            
+            CLIENTE_ATUAL.data1 = document.getElementById('ln_data1').value;
+            CLIENTE_ATUAL.data2 = document.getElementById('ln_data2').value;
+            CLIENTE_ATUAL.data3 = document.getElementById('ln_data3').value;
+            CLIENTE_ATUAL.data4 = document.getElementById('ln_data4').value;
+            
+            CLIENTE_ATUAL.sd = document.getElementById('ln_sd').value;
+            CLIENTE_ATUAL.mes = document.getElementById('ln_mes').value;
+            CLIENTE_ATUAL.observacoes = document.getElementById('ln_obs').value;
+            
+            // Salva no localStorage
+            localStorage.setItem('platinaDados', JSON.stringify(DADOS));
+            
+            // Adiciona na fila de sync
+            adicionarNaFila(CLIENTE_ATUAL);
+            
+            alert("✅ Lançamento Salvo!");
+            limparLancar();
+        }
+        
+        function limparLancar() {
+            CLIENTE_ATUAL = null;
+            document.querySelectorAll('#lancar input').forEach(i => i.value = '');
+            document.getElementById('ln_desconto').value = '0';
+            focar('ln_codigo');
+        }
+
+        // --- CONSULTAS AVANÇADAS ---
+        function filtrarConsultas() {
+            const codigo = document.getElementById('cs_codigo').value.trim().toLowerCase();
+            const nome = document.getElementById('cs_nome').value.trim().toLowerCase();
+            const telefone = document.getElementById('cs_telefone').value.trim().toLowerCase();
+            const endereco = document.getElementById('cs_endereco').value.trim().toLowerCase();
+            const bairro = document.getElementById('cs_bairro').value.trim().toLowerCase();
+            const cidade = document.getElementById('cs_cidade').value.trim().toLowerCase();
+
+            // Se tudo vazio, mostra os primeiros 50
+            if(!codigo && !nome && !telefone && !endereco && !bairro && !cidade) {
+                renderizarConsultas(DADOS.slice(0, 50));
+                return;
+            }
+
+            const resultados = DADOS.filter(item => {
+                const iCodigo = String(item.codigo || '').toLowerCase();
+                const iNome = String(item.nome || '').toLowerCase();
+                const iObs = String(item.observacoes || '').toLowerCase();
+                const iCpf = String(item.cpf || item.cpfCgc || '').toLowerCase();
+                const iEnd = String(item.endereco || '').toLowerCase();
+                const iBairro = String(item.bairro || '').toLowerCase();
+                const iCidade = String(item.cidade || '').toLowerCase();
+
+                // Lógica de Telefone Inteligente
+                const telefoneLimpo = telefone.replace(/\D/g, '');
+                let matchTelefone = true;
+                if (telefone) {
+                    if (telefoneLimpo.length > 0) {
+                         const obsLimpo = iObs.replace(/\D/g, '');
+                         const cpfLimpo = iCpf.replace(/\D/g, '');
+                         matchTelefone = obsLimpo.includes(telefoneLimpo) || cpfLimpo.includes(telefoneLimpo);
+                    } else {
+                         matchTelefone = iObs.includes(telefone) || iCpf.includes(telefone);
+                    }
+                }
+
+                return (!codigo || iCodigo.includes(codigo)) &&
+                       (!nome || iNome.includes(nome)) &&
+                       matchTelefone &&
+                       (!endereco || iEnd.includes(endereco)) &&
+                       (!bairro || iBairro.includes(bairro)) &&
+                       (!cidade || iCidade.includes(cidade));
+            });
+
+            renderizarConsultas(resultados);
+        }
+
+        function renderizarConsultas(lista) {
+            const container = document.getElementById('listaConsultas');
+            document.getElementById('cs_contador').innerText = `${lista.length} registros`;
+            
+            if (lista.length === 0) {
+                container.innerHTML = '<div style="text-align:center; padding:20px; opacity:0.7;">Nenhum registro encontrado.</div>';
+                return;
+            }
+
+            const html = lista.slice(0, 100).map(item => `
+                <div class="result-card" onclick="alert('Código copiado: ${item.codigo}'); navigator.clipboard.writeText('${item.codigo}')">
+                    <div class="card-value" style="color:#00ff00;">${item.codigo}</div>
+                    <div class="card-value" style="grid-column: span 2;">${item.nome || '-'}</div>
+                    <div class="card-value">Rel: ${item.relogio || 0}</div>
+                    <div class="card-label" style="grid-column: span 3;">${item.endereco || ''} - ${item.bairro || ''}</div>
+                    <div class="card-label" style="grid-column: span 3; color:#ffff00;">${item.observacoes || ''}</div>
+                </div>
+            `).join('');
+            
+            container.innerHTML = html;
+        }
+
+        // --- MANUTENÇÃO COMPLETA ---
+        function buscarManutencao() {
+            const codigo = document.getElementById('mn_busca_codigo').value.trim().toLowerCase();
+            const nome = document.getElementById('mn_busca_nome').value.trim().toLowerCase();
+            
+            if(!codigo && !nome) { alert("Digite código ou nome"); return; }
+            
+            const resultados = DADOS.filter(d => {
+                const c = String(d.codigo).toLowerCase();
+                const n = String(d.nome).toLowerCase();
+                return (!codigo || c === codigo || c.includes(codigo)) && (!nome || n.includes(nome));
+            });
+            
+            const container = document.getElementById('mn_lista_resultados');
+            if(resultados.length === 0) {
+                container.innerHTML = '<div style="padding:10px;">Nenhum cliente encontrado</div>';
+                return;
+            }
+            
+            // Se encontrou 1 exato pelo código, abre direto
+            if(codigo && resultados.length === 1 && String(resultados[0].codigo).toLowerCase() === codigo) {
+                abrirEdicaoManutencao(resultados[0]);
+                container.innerHTML = '';
+                return;
+            }
+            
+            // Lista para escolher
+            container.innerHTML = resultados.map(r => `
+                <div class="result-card" onclick='carregarManutencaoPeloCodigo("${r.codigo}")'>
+                    <div class="card-value" style="color:#00ff00;">${r.codigo}</div>
+                    <div class="card-value">${r.nome}</div>
+                </div>
+            `).join('');
+        }
+        
+        function carregarManutencaoPeloCodigo(cod) {
+            const cli = DADOS.find(d => String(d.codigo) === String(cod));
+            if(cli) abrirEdicaoManutencao(cli);
+        }
+
+        function abrirEdicaoManutencao(cli) {
+            CLIENTE_ATUAL = cli; // Reusa variável global
+            
+            // Preencher form
+            document.getElementById('mn_codigo').value = cli.codigo;
+            document.getElementById('mn_nome').value = cli.nome || '';
+            document.getElementById('mn_rota').value = cli.rota || '';
+            document.getElementById('mn_multiplica').value = cli.multiplicador || 0;
+            document.getElementById('mn_endereco').value = cli.endereco || '';
+            document.getElementById('mn_bairro').value = cli.bairro || '';
+            document.getElementById('mn_cidade').value = cli.cidade || '';
+            document.getElementById('mn_relogio').value = cli.relogio || 0;
+            
+            document.getElementById('mn_semana1').value = cli.semana1 || 0;
+            document.getElementById('mn_semana2').value = cli.semana2 || 0;
+            document.getElementById('mn_semana3').value = cli.semana3 || 0;
+            document.getElementById('mn_semana4').value = cli.semana4 || 0;
+            
+            document.getElementById('mn_data1').value = cli.data1 || '';
+            document.getElementById('mn_data2').value = cli.data2 || '';
+            document.getElementById('mn_data3').value = cli.data3 || '';
+            document.getElementById('mn_data4').value = cli.data4 || '';
+            
+            document.getElementById('mn_sd').value = cli.sd || '';
+            document.getElementById('mn_mes').value = cli.mes || '';
+            document.getElementById('mn_obs').value = cli.observacoes || '';
+            
+            // Mostrar form, esconder busca
+            document.getElementById('mn_busca_area').style.display = 'none';
+            document.getElementById('mn_form_edicao').style.display = 'block';
+        }
+        
+        function cancelarManutencao() {
+            CLIENTE_ATUAL = null;
+            document.getElementById('mn_form_edicao').style.display = 'none';
+            document.getElementById('mn_busca_area').style.display = 'block';
+            document.getElementById('mn_lista_resultados').innerHTML = '';
+        }
+        
+        function salvarManutencao() {
+            if(!CLIENTE_ATUAL) return;
+            
+            // Atualizar objeto com TODOS os campos editados
+            CLIENTE_ATUAL.nome = document.getElementById('mn_nome').value;
+            CLIENTE_ATUAL.rota = document.getElementById('mn_rota').value;
+            CLIENTE_ATUAL.multiplicador = parseFloat(document.getElementById('mn_multiplica').value) || 0;
+            CLIENTE_ATUAL.endereco = document.getElementById('mn_endereco').value;
+            CLIENTE_ATUAL.bairro = document.getElementById('mn_bairro').value;
+            CLIENTE_ATUAL.cidade = document.getElementById('mn_cidade').value;
+            CLIENTE_ATUAL.relogio = parseFloat(document.getElementById('mn_relogio').value) || 0;
+            
+            CLIENTE_ATUAL.semana1 = parseFloat(document.getElementById('mn_semana1').value) || 0;
+            CLIENTE_ATUAL.semana2 = parseFloat(document.getElementById('mn_semana2').value) || 0;
+            CLIENTE_ATUAL.semana3 = parseFloat(document.getElementById('mn_semana3').value) || 0;
+            CLIENTE_ATUAL.semana4 = parseFloat(document.getElementById('mn_semana4').value) || 0;
+            
+            CLIENTE_ATUAL.data1 = document.getElementById('mn_data1').value;
+            CLIENTE_ATUAL.data2 = document.getElementById('mn_data2').value;
+            CLIENTE_ATUAL.data3 = document.getElementById('mn_data3').value;
+            CLIENTE_ATUAL.data4 = document.getElementById('mn_data4').value;
+            
+            CLIENTE_ATUAL.sd = document.getElementById('mn_sd').value;
+            CLIENTE_ATUAL.mes = document.getElementById('mn_mes').value;
+            CLIENTE_ATUAL.observacoes = document.getElementById('mn_obs').value;
+            
+            // Salvar e Sync
+            localStorage.setItem('platinaDados', JSON.stringify(DADOS));
+            adicionarNaFila(CLIENTE_ATUAL);
+            
+            alert("✅ Cliente Atualizado!");
+            cancelarManutencao();
+        }
+        
+        function excluirManutencao() {
+            if(!CLIENTE_ATUAL) return;
+            if(confirm(`Tem certeza que deseja excluir ${CLIENTE_ATUAL.nome}?`)) {
+                DADOS = DADOS.filter(d => d.codigo !== CLIENTE_ATUAL.codigo);
+                localStorage.setItem('platinaDados', JSON.stringify(DADOS));
+                alert("🗑️ Cliente Excluído Localmente!");
+                cancelarManutencao();
+            }
+        }
+
+        // --- UTILITÁRIOS ---
+        function focar(id) { document.getElementById(id).focus(); document.getElementById(id).select(); }
+        function mostrarPopup(html, callback) { 
+            document.getElementById('popupContent').innerHTML = html; 
+            document.getElementById('popup').style.display = 'block';
+            const btn = document.querySelector('#popup button');
+            btn.onclick = function() {
+                if(callback) callback();
+                else fecharPopup();
+            };
+            btn.focus();
+        }
+        function fecharPopup() { document.getElementById('popup').style.display = 'none'; }
+        
+        // Fila de Sincronização
+        function adicionarNaFila(item) {
+            const fila = JSON.parse(localStorage.getItem('platinaFilaSync') || '[]');
+            const novaFila = fila.filter(i => i.codigo !== item.codigo);
+            novaFila.push(item);
+            localStorage.setItem('platinaFilaSync', JSON.stringify(novaFila));
+            enviarFilaPendente();
+        }
+
+        async function enviarFilaPendente() {
+            const fila = JSON.parse(localStorage.getItem('platinaFilaSync') || '[]');
+            if(fila.length === 0) return;
+            
+            const status = document.getElementById('globalStatus');
+            status.innerText = `Enviando ${fila.length} itens...`;
+            status.style.background = 'orange';
+            
+            try {
+                const item = fila[0];
+                await fetch(API_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ senha: SENHA_MESTRA, dados: item })
+                });
+                
+                fila.shift();
+                localStorage.setItem('platinaFilaSync', JSON.stringify(fila));
+                
+                if(fila.length > 0) {
+                    setTimeout(enviarFilaPendente, 1000);
+                } else {
+                    status.innerText = "✅ Tudo sincronizado com a nuvem!";
+                    status.style.background = '#28a745';
+                }
+            } catch(e) {
+                status.innerText = "⚠️ Sem internet (Fila salva)";
+                status.style.background = '#d39e00';
+            }
+        }
+    </script>
+</body>
+</html>
